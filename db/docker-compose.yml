@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: gestor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-dbgestor}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
+    ports:
+      # 5433 en el host para no chocar con un PostgreSQL local en 5432
+      - "${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - gestor_pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-dbgestor}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  gestor_pgdata:
