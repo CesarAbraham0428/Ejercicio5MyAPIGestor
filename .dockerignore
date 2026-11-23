@@ -1,0 +1,10 @@
+target/
+bin/
+node_modules/
+.git/
+.env
+docs/
+reporte/
+playwright-report/
+test-results/
+db/
