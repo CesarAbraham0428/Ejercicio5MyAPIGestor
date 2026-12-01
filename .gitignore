@@ -24,3 +24,7 @@ Thumbs.db
 # Secretos locales
 .env
 !.env.example
+
+# Estado de Terraform suelto (el real vive en S3, repo de infraestructura)
+*.tfstate
+*.tfstate.*
