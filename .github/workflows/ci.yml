@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  # Cobertura minima de instrucciones (JaCoCo). Medido hoy: 100 %. Bajarlo aqui si hiciera falta.
+  # Cobertura minima de instrucciones (JaCoCo).
   MIN_COVERAGE: "100"
 
 jobs:
