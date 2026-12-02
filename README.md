@@ -57,6 +57,14 @@ El CI ejecuta Semgrep (SAST, reglas `p/java` y `p/owasp-top-ten`, con `--error`)
 
 En el CI aparecieron 7 hallazgos: 6 por acciones de GitHub referenciadas por etiqueta (ahora fijadas a *commit SHA*) y 1 por Actuator (`health,prometheus`), justificado con `nosemgrep` porque va en un puerto aparte (8091) que no se publica ni se abre en el firewall.
 
+## Observabilidad
+
+- **Métricas:** Actuator + Micrometer exponen `health` y `prometheus` en el puerto aparte **8091** (no se publica ni se abre en el firewall); Prometheus las consulta cada 15 s. Los histogramas de `http.server.requests` permiten calcular la latencia p95.
+- **Trazas:** la imagen incluye el agente OpenTelemetry (`/app/opentelemetry-javaagent.jar`, servicio `api`), inactivo hasta que `docker-compose.monitoring.yml` (repo de infraestructura) lo agrega a `JAVA_TOOL_OPTIONS`. Entonces envía las trazas a Alloy, que descarta `/actuator/*` y reenvía a Tempo.
+- **Logs:** salen por la salida estándar; Alloy los recoge y los manda a Loki. Con el agente activo cada línea lleva `trace_id=<id>`. Hibernate escribe el SQL en el log (`JPA_SHOW_SQL`, por defecto `true`).
+
+Dónde verlo en Grafana: README del repo de infraestructura.
+
 ## CI/CD (GitHub Actions)
 
 Workflow en [`.github/workflows/ci.yml`](.github/workflows/ci.yml); se ejecuta en cada `push` a `main`, en pull requests y a mano.
@@ -66,11 +74,11 @@ Workflow en [`.github/workflows/ci.yml`](.github/workflows/ci.yml); se ejecuta e
 | `build-test` | `mvn verify` (Surefire + JaCoCo), verificación de cobertura mínima y análisis SonarQube Cloud con *quality gate* |
 | `semgrep` | Escaneo SAST con Semgrep |
 | `docker` | Construye la imagen (solo si pasan los dos anteriores) |
-| `desplegar` | Solo en `main` y con los tres anteriores en verde: avisa al repo de infraestructura (`repository_dispatch`) para que ejecute el workflow **Desplegar** (`terraform apply` + prueba de carga con k6) |
+| `desplegar` | Solo en `main` y con los tres anteriores en verde: avisa al repo de infraestructura (`repository_dispatch`) para que ejecute el workflow **Desplegar** (`terraform apply`, actualización de la API por AWS SSM y prueba de carga con k6) |
 
 Secretos necesarios en este repositorio (Settings → Secrets and variables → Actions):
 
 - `SONAR_TOKEN`: token de SonarQube Cloud (sin él, el análisis se omite con un aviso). Las variables opcionales `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` van en la pestaña *Variables*.
 - `INFRA_DISPATCH_TOKEN`: token de grano fino con permiso *Contents: write* sobre `ejercicio5Infraestructura` (sin él, el job `desplegar` solo muestra una advertencia).
 
-Cada despliegue disparado desde aquí reemplaza la instancia de AWS para bajar el código nuevo; los datos de la base de datos persisten.
+Cada despliegue disparado desde aquí actualiza **solo la API** en la misma instancia de AWS (por AWS SSM: `git pull`, `docker build` y `docker compose up -d --no-deps api`), sin reemplazarla: Grafana sigue disponible y el Cliente no se reinicia; los datos de la base de datos persisten. Las acciones del workflow están en versiones con Node 24, fijadas por SHA.
